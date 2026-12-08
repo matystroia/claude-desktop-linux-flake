@@ -6,50 +6,55 @@
     flake-utils.url = "github:numtide/flake-utils";
   };
 
-  outputs = {
-    self,
-    nixpkgs,
-    flake-utils,
-  }:
-    flake-utils.lib.eachSystem ["x86_64-linux" "aarch64-linux"] (system: let
-      pkgs = import nixpkgs {
-        inherit system;
-        config.allowUnfree = true;
-      };
-    in {
-      packages = rec {
-        patchy-cnb = pkgs.callPackage ./pkgs/patchy-cnb.nix {};
-        claude-desktop = pkgs.callPackage ./pkgs/claude-desktop.nix {
-          inherit patchy-cnb;
-          # Pin Electron to a known-good major (matches the AUR claude-desktop-bin
-          # package) rather than tracking whatever nixpkgs' default `electron` is.
-          electron = pkgs.electron_42;
+  outputs =
+    {
+      self,
+      nixpkgs,
+      flake-utils,
+    }:
+    flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
+      system:
+      let
+        pkgs = import nixpkgs {
+          inherit system;
+          config.allowUnfree = true;
         };
-        claude-desktop-with-fhs = pkgs.buildFHSEnv {
-          name = "claude-desktop";
-          targetPkgs = pkgs:
-            with pkgs; [
-              docker
-              glibc
-              openssl
-              nodejs
-              uv
-              # libsqlite for project detection (detectedProjects); the sqlite3
-              # CLI is also on the app's PATH via the wrapper.
-              sqlite
-            ];
-          runScript = "${claude-desktop}/bin/claude-desktop";
-          extraInstallCommands = ''
-            # Copy desktop file from the claude-desktop package
-            mkdir -p $out/share/applications
-            cp ${claude-desktop}/share/applications/claude.desktop $out/share/applications/
+      in
+      {
+        packages = rec {
+          patchy-cnb = pkgs.callPackage ./pkgs/patchy-cnb.nix { };
+          claude-desktop = pkgs.callPackage ./pkgs/claude-desktop.nix {
+            inherit patchy-cnb;
+            # Pin Electron to a known-good major (matches the AUR claude-desktop-bin
+            # package) rather than tracking whatever nixpkgs' default `electron` is.
+            electron = pkgs.electron_43;
+          };
+          claude-desktop-with-fhs = pkgs.buildFHSEnv {
+            name = "claude-desktop";
+            targetPkgs =
+              pkgs: with pkgs; [
+                docker
+                glibc
+                openssl
+                nodejs
+                uv
+                # libsqlite for project detection (detectedProjects); the sqlite3
+                # CLI is also on the app's PATH via the wrapper.
+                sqlite
+              ];
+            runScript = "${claude-desktop}/bin/claude-desktop";
+            extraInstallCommands = ''
+              # Copy desktop file from the claude-desktop package
+              mkdir -p $out/share/applications
+              cp ${claude-desktop}/share/applications/claude.desktop $out/share/applications/
 
-            # Copy icons
-            mkdir -p $out/share/icons
-            cp -r ${claude-desktop}/share/icons/* $out/share/icons/
-          '';
+              # Copy icons
+              mkdir -p $out/share/icons
+              cp -r ${claude-desktop}/share/icons/* $out/share/icons/
+            '';
+          };
+          default = claude-desktop;
         };
-        default = claude-desktop;
-      };
-    });
+      }
+    );
 }
